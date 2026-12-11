@@ -1,0 +1,29 @@
+[
+  {
+    "id": "S1",
+    "title": "REQ-101: Max motor torque 300 → 250 Nm",
+    "requirement": "REQ-101",
+    "param": "MAX_MOTOR_TORQUE_NM",
+    "old": "300", "new": "250",
+    "reason": "Gearbox supplier reduced the rated input torque after a durability failure.",
+    "ground_truth": ["apply_torque_limit","calc_torque_request","motor_control_step","send_inverter_cmd","compute_regen_limit","brake_blend_step","estimate_peak_current","bms_current_guard","update_dash_torque_gauge"]
+  },
+  {
+    "id": "S2",
+    "title": "REQ-104: Derate start 85 → 80 °C",
+    "requirement": "REQ-104",
+    "param": "TORQUE_DERATE_START_C",
+    "old": "85", "new": "80",
+    "reason": "New motor winding insulation class requires earlier thermal protection.",
+    "ground_truth": ["derate_for_temp","calc_torque_request","motor_control_step","send_inverter_cmd","update_dash_warning"]
+  },
+  {
+    "id": "S3",
+    "title": "REQ-301: Battery discharge limit 400 → 350 A",
+    "requirement": "REQ-301",
+    "param": "BATTERY_MAX_DISCHARGE_A",
+    "old": "400", "new": "350",
+    "reason": "Cell supplier lowered the continuous discharge rating for the new pack.",
+    "ground_truth": ["estimate_peak_current","bms_current_guard","motor_control_step"]
+  }
+]

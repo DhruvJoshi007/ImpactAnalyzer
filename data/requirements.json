@@ -1,0 +1,13 @@
+{
+  "REQ-100": "Motor control loop shall command the inverter every 10 ms.",
+  "REQ-101": "Requested motor torque shall never exceed the calibrated maximum.",
+  "REQ-102": "Pedal input shall apply a deadband to reject sensor noise.",
+  "REQ-103": "Inverter torque command shall be transmitted over CAN without loss.",
+  "REQ-104": "Torque shall be derated when motor temperature exceeds the derate threshold.",
+  "REQ-201": "Regenerative braking torque shall stay within the safe regen envelope.",
+  "REQ-301": "Battery discharge current shall not exceed the pack limit.",
+  "REQ-302": "Cell over-temperature shall be detected and logged.",
+  "REQ-410": "Driver shall be warned when torque is derated.",
+  "REQ-411": "Dash torque gauge shall display the percentage of available torque.",
+  "REQ-900": "Faults shall be stored as DTCs in non-volatile memory."
+}

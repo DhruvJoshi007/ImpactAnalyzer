@@ -1,0 +1,31 @@
+{
+  "S1": {
+    "summary": "Lowering the torque cap is not a one-file change. The limit is read directly in four places: the torque limiter, the regen-limit calculation, the battery peak-current estimate and the dash gauge. The regen and battery paths cross into brake blending (ASIL D) and the BMS current guard (ASIL C), and none of those four functions has a unit test today.",
+    "patch": "--- src/limiter.c\n+++ src/limiter.c\n@@ apply_torque_limit\n-    return clamp_value(req_nm, 0, MAX_MOTOR_TORQUE_NM);\n+    return clamp_value(req_nm, 0, MAX_MOTOR_TORQUE_NM); /* now 250 Nm */\n\n--- src/brake_blend.c\n+++ src/brake_blend.c\n@@ compute_regen_limit\n-    int lim = MAX_MOTOR_TORQUE_NM * 40 / 100;\n+    int lim = MAX_MOTOR_TORQUE_NM * 40 / 100;   /* 100 Nm; re-check vs MAX_REGEN_TORQUE_NM */\n\n--- src/hmi.c\n+++ src/hmi.c\n@@ update_dash_torque_gauge\n     int pct = (torque_nm * 100) / MAX_MOTOR_TORQUE_NM;  /* gauge scale changes automatically */",
+    "tests": [
+      "compute_regen_limit: regen limit equals 40% of the new cap and never exceeds MAX_REGEN_TORQUE_NM",
+      "brake_blend_step: hydraulic request grows by the right amount when regen shrinks",
+      "estimate_peak_current: peak current at 250 Nm stays under BATTERY_MAX_DISCHARGE_A",
+      "bms_current_guard: power limit flips correctly at the new peak current",
+      "update_dash_torque_gauge: 250 Nm reads 100% on the gauge"
+    ]
+  },
+  "S2": {
+    "summary": "Moving the derate threshold earlier changes the derate factor that the torque request multiplies in, so the final inverter torque command changes too. The dash warning icon will also appear sooner. Everything here is ASIL B or lower except the inverter command (ASIL D), which only needs a regression run.",
+    "patch": "--- src/config.h\n+++ src/config.h\n-#define TORQUE_DERATE_START_C    85\n+#define TORQUE_DERATE_START_C    80\n\n/* No code change needed in thermal.c. Re-run thermal and inverter regression. */",
+    "tests": [
+      "derate_for_temp: factor is 100 at 80 C and drops by 4 per degree above",
+      "calc_torque_request: torque command scales with the new derate factor",
+      "update_dash_warning: icon shows at 81 C, not at 80 C"
+    ]
+  },
+  "S3": {
+    "summary": "The discharge limit feeds the BMS guard, which sets the power limit that the motor control step reads. Only three functions are affected, but two are ASIL C and the guard has no test, so the safety case for REQ-301 needs a new verification case.",
+    "patch": "--- src/config.h\n+++ src/config.h\n-#define BATTERY_MAX_DISCHARGE_A  400\n+#define BATTERY_MAX_DISCHARGE_A  350",
+    "tests": [
+      "estimate_peak_current: output is capped at 350 A",
+      "bms_current_guard: power limit drops to 5 kW when peak current exceeds 350 A",
+      "motor_control_step: torque is halved while the power limit is below 10 kW"
+    ]
+  }
+}
