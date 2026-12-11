@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ImpactTrace | Requirement-to-Code Impact Analyzer</title>
+<style>
+:root{--bg:#141517;--card:#1e2024;--line:#33363b;--txt:#e8eaed;--mut:#9aa0a6;--acc:#b7f34d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 18px 60px}
+h1{margin:0;font-size:1.7rem}.hero{border-left:5px solid var(--acc);padding-left:14px;margin-bottom:18px}
+.hero p{margin:2px 0 0;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+.lbl{color:var(--mut);font-size:.75rem;text-transform:uppercase;letter-spacing:.06em}
+.big{font-size:1.9rem;font-weight:700;line-height:1.15}
+.red{color:#ff6b6b}.org{color:#f4a261}.grn{color:var(--acc)}
+.tabs,.scen{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+button{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:8px 14px;cursor:pointer;font:inherit}
+button:hover{border-color:var(--acc)}button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:600}
+.grid6{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0}
+.two{display:grid;grid-template-columns:3fr 2fr;gap:14px}
+@media(max-width:900px){.grid6{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+svg{width:100%;height:auto;background:#17181b;border:1px solid var(--line);border-radius:12px}
+.node{cursor:pointer}.node text{font-size:11px;pointer-events:none}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:.72rem;text-transform:uppercase}
+tr.click{cursor:pointer}tr.click:hover{background:#26282c}
+.pill{padding:1px 8px;border-radius:99px;font-size:.72rem;font-weight:700;color:#111}
+.Critical{background:#ff6b6b}.High{background:#f4a261}.Medium{background:#f9c74f}.Low{background:#adb5bd}
+.warn{background:#3b2f12;border:1px solid #6b5416;border-radius:10px;padding:10px 14px;margin:12px 0}
+.err{background:#3a1a1c;border:1px solid #7a2b30;border-radius:10px;padding:10px 14px;margin:10px 0}
+pre{background:#101113;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:.8rem;margin:8px 0}
+.legend span{display:inline-block;margin-right:12px;font-size:.8rem;color:var(--mut)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+.note{color:var(--mut);font-size:.8rem}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero"><h1>ImpactTrace</h1>
+    <p>Change a requirement. See every function, test and safety level it touches, in seconds, not days.</p></div>
+  <div class="note">Static demo: analysis is precomputed from a synthetic powertrain C repo, so it runs offline.
+    Source and the live Streamlit app: <a href="https://github.com/DhruvJoshi007/ImpactAnalyzer">github.com/DhruvJoshi007/ImpactAnalyzer</a></div>
+  <div class="scen" id="scen"></div>
+  <div class="card" id="change"></div>
+  <div class="grid6" id="metrics"></div>
+  <div class="note" id="valid"></div>
+  <div class="two" style="margin-top:14px">
+    <div>
+      <h3 style="margin:6px 0">Impact graph</h3>
+      <div class="legend"><span><i class="dot" style="background:#e63946"></i>ASIL D</span><span><i class="dot" style="background:#f4a261"></i>C</span><span><i class="dot" style="background:#f9c74f"></i>B</span><span><i class="dot" style="background:#90be6d"></i>A</span><span><i class="dot" style="background:#adb5bd"></i>QM</span><span>solid = call</span><span style="color:#4cc9f0">dashed = shared signal</span></div>
+      <svg id="svg" viewBox="0 0 1040 560"></svg>
+    </div>
+    <div>
+      <h3 style="margin:6px 0">Impacted functions</h3>
+      <div class="card" style="padding:6px 8px;max-height:430px;overflow:auto"><table id="tbl"></table></div>
+      <div id="other"></div>
+    </div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="card" id="panel"></div>
+</div>
+<script>
+const D = /*DATA*/null;
+const COL = {D:"#e63946",C:"#f4a261",B:"#f9c74f",A:"#90be6d",QM:"#adb5bd"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+let cur = 0, tab = "tests", picked = null;
+
+function sc(){ return D.scenarios[cur]; }
+
+function render(){
+  const s = sc(), rows = s.rows, set = new Set(rows.map(r => r.function));
+  $("scen").innerHTML = D.scenarios.map((x,i) => `<button class="${i===cur?"on":""}" onclick="cur=${i};picked=null;render()">${esc(x.title)}</button>`).join("");
+  $("change").innerHTML = `<div class="lbl">Change request</div><b style="font-size:1.15rem">${esc(s.title)}</b><br>
+    <span class="note">${esc(s.req_text)}</span><br><span class="note"><i>Why:</i> ${esc(s.reason)}</span>`;
+  const untested = rows.filter(r => !r.tested).length, crit = rows.filter(r => r.severity==="Critical").length;
+  const cd = rows.filter(r => r.asil==="C"||r.asil==="D").length;
+  const nreq = new Set(rows.flatMap(r => r.reqs.split(",").map(x => x.trim()).filter(Boolean))).size;
+  const M = [["Impacted functions",rows.length,""],["Critical",crit,"red"],["Untested impacted",untested,"org"],
+             ["ASIL C/D hit",cd,"org"],["Requirements to re-verify",nreq,""],["Analysis time",s.ms+" ms","grn"]];
+  $("metrics").innerHTML = M.map(m => `<div class="card"><div class="lbl">${m[0]}</div><div class="big ${m[2]}">${m[1]}</div></div>`).join("");
+  $("valid").textContent = s.recall==null ? "" :
+    `Validated against the labelled ground truth for this change: recall ${Math.round(s.recall*100)}%, precision ${Math.round(s.precision*100)}% (synthetic demo repo). Manual trace estimate: ~2 days.`;
+  drawGraph(set, new Set(rows.map(r => r.function)));
+  $("tbl").innerHTML = `<tr><th>Function</th><th>ASIL</th><th>Severity</th><th>Tested</th></tr>` +
+    rows.map(r => `<tr class="click" onclick="pick('${r.function}')"><td>${r.function}</td><td>${r.asil}</td>
+      <td><span class="pill ${r.severity}">${r.severity}</span></td><td>${r.tested?"yes":"<b class='org'>NO</b>"}</td></tr>`).join("");
+  $("other").innerHTML = s.other.length ? `<div class="warn">Changing <b>${s.requirement}</b> also pulls in ${s.other.length} other requirements that a manual trace often misses: ${s.other.map(q=>`<code>${q}</code>`).join(", ")}</div>` : "";
+  const T = [["tests","Missing tests"],["trace","Why impacted (trace)"],["ai","AI explanation and patch"],["report","Change report"]];
+  $("tabs").innerHTML = T.map(t => `<button class="${tab===t[0]?"on":""}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join("");
+  panel();
+}
+
+function drawGraph(impacted){
+  const g = D.graph, P = {}; g.nodes.forEach(n => P[n.id] = n);
+  const w = 118, h = 34;
+  let svg = `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#888"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4cc9f0"/></marker></defs>`;
+  const edge = (a, b, dashed, hot) => {
+    const A = P[a], B = P[b], x1 = A.x + w/2, y1 = A.y, x2 = B.x - w/2, y2 = B.y, mx = (x1+x2)/2;
+    return `<path d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}" fill="none" stroke="${hot?(dashed?"#4cc9f0":"#ddd"):"#3a3d42"}"
+      stroke-width="${hot?2:1}" ${dashed?'stroke-dasharray="5 4"':""} marker-end="url(#${dashed&&hot?"b":"a"})" opacity="${hot?1:.6}"/>`;
+  };
+  g.calls.forEach(([a,b]) => svg += edge(a,b,false,impacted.has(a)&&impacted.has(b)));
+  g.flows.forEach(([a,b]) => svg += edge(a,b,true,impacted.has(a)&&impacted.has(b)));
+  g.nodes.forEach(n => {
+    const on = impacted.has(n.id);
+    svg += `<g class="node" onclick="pick('${n.id}')"><rect x="${n.x-w/2}" y="${n.y-h/2}" width="${w}" height="${h}" rx="8"
+      fill="${on?COL[n.asil]:"#26282c"}" stroke="${on?"#fff":"#44484e"}" stroke-width="${on?3:1}"/>
+      <text x="${n.x}" y="${n.y-1}" text-anchor="middle" fill="${on?"#111":"#777"}" font-weight="${on?700:400}">${n.id.length>17?n.id.slice(0,16)+"…":n.id}</text>
+      <text x="${n.x}" y="${n.y+11}" text-anchor="middle" fill="${on?"#222":"#666"}" style="font-size:9px">${n.file} · ASIL ${n.asil}</text></g>`;
+  });
+  $("svg").innerHTML = svg;
+}
+
+function pick(f){ picked = f; tab = "trace"; render(); $("tabs").scrollIntoView({behavior:"smooth"}); }
+
+function panel(){
+  const s = sc(), rows = s.rows, p = $("panel");
+  if (tab === "tests"){
+    const m = rows.filter(r => !r.tested);
+    p.innerHTML = m.length ? `<div class="err">${m.length} impacted functions have no unit test. Verification gap before this change can ship.</div>
+      <table><tr><th>Function</th><th>File</th><th>ASIL</th><th>Severity</th><th>Requirements</th></tr>` +
+      m.map(r => `<tr><td>${r.function}</td><td>${r.file}</td><td>${r.asil}</td><td><span class="pill ${r.severity}">${r.severity}</span></td><td>${r.reqs}</td></tr>`).join("") + "</table>"
+      : "Every impacted function has at least one test.";
+  } else if (tab === "trace"){
+    const f = picked && rows.find(r => r.function === picked) ? picked : rows[0].function;
+    const info = {}; rows.forEach(r => info[r.function] = r);
+    const chain = []; let c = f; while (c){ chain.push(c); c = info[c].via; }
+    const r = info[f], n = D.graph.nodes.find(x => x.id === f);
+    p.innerHTML = `<b>${f}</b> <span class="pill ${r.severity}">${r.severity}</span><br>
+      <b>Reason:</b> ${esc(r.reason)}<br><b>Path:</b> ${chain.map(x => `<code>${x}</code>`).join(" ← ")}<br>
+      <b>ASIL ${r.asil}</b>, tests: ${r.tests}, risk score ${r.score}<pre>${esc(n.body)}</pre>
+      <span class="note">Click any node or table row to trace it.</span>`;
+  } else if (tab === "ai"){
+    const l = s.llm;
+    p.innerHTML = l ? `<p class="note">Pre-generated and cached, so the demo works offline. Impact itself comes from the graph, not the LLM.</p>
+      <p>${esc(l.summary)}</p><pre>${esc(l.patch)}</pre><b>Suggested new tests</b><ul>${l.tests.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : "No cached explanation.";
+  } else {
+    p.innerHTML = `<button onclick="dl()">Download report (Markdown)</button><pre>${esc(s.report)}</pre>`;
+  }
+}
+
+function dl(){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([sc().report], {type:"text/markdown"}));
+  a.download = `impact_${sc().id}.md`; a.click();
+}
+render();
+</script>
+</body>
+</html>
