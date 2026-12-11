@@ -19,4 +19,7 @@ python3 -m venv .venv
 - `repo/`: synthetic powertrain C repo (functions tagged with `/* REQ: ... | ASIL: ... */`)
 - `data/`: requirements, change scenarios with labelled ground truth, cached LLM output
 
-The repo and the ground truth are synthetic, so the 100% recall figure is validated on the demo repo only.
+## Accuracy
+The demo repo is synthetic, and we wrote its answer key ourselves, so it says nothing about real-world accuracy.
+On open-source code it had never seen (CANopenNode), this version found 3% of affected functions, and 40% of its flags were right.
+A newer engine, not included here yet, found 44%, with 22% of its flags right. This is an early prototype.

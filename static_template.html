@@ -83,8 +83,7 @@ function render(){
   const M = [["Impacted functions",rows.length,""],["Critical",crit,"red"],["Untested impacted",untested,"org"],
              ["ASIL C/D hit",cd,"org"],["Requirements to re-verify",nreq,""],["Analysis time",s.ms+" ms","grn"]];
   $("metrics").innerHTML = M.map(m => `<div class="card"><div class="lbl">${m[0]}</div><div class="big ${m[2]}">${m[1]}</div></div>`).join("");
-  $("valid").textContent = s.recall==null ? "" :
-    `Validated against the labelled ground truth for this change: recall ${Math.round(s.recall*100)}%, precision ${Math.round(s.precision*100)}% (synthetic demo repo). Manual trace estimate: ~2 days.`;
+  $("valid").innerHTML = "<b>Tested on real code:</b> on open-source code it had never seen (CANopenNode), the version in this demo found 3% of affected functions, and 40% of its flags were right. A newer engine, not in this demo yet, found 44%, with 22% of its flags right. This is an early prototype.";
   drawGraph(set, new Set(rows.map(r => r.function)));
   $("tbl").innerHTML = `<tr><th>Function</th><th>ASIL</th><th>Severity</th><th>Tested</th></tr>` +
     rows.map(r => `<tr class="click" onclick="pick('${r.function}')"><td>${r.function}</td><td>${r.asil}</td>

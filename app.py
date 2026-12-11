@@ -70,9 +70,9 @@ metrics = [("Impacted functions", len(rows), ""), ("Critical", critical, "red"),
 for c, (lbl, val, cls) in zip(cols, metrics):
     c.markdown(f'<div class="card"><div class="lbl">{lbl}</div><div class="big {cls}">{val}</div></div>', unsafe_allow_html=True)
 
-if res["recall"] is not None:
-    st.caption(f"Validated against the labelled ground truth for this change: recall {res['recall']:.0%}, "
-               f"precision {res['precision']:.0%} (synthetic demo repo). Manual trace estimate: ~2 days.")
+st.caption("**Tested on real code:** on open-source code it had never seen (CANopenNode), this version found 3% of "
+           "affected functions, and 40% of its flags were right. A newer engine, not in this app yet, found 44%, "
+           "with 22% of its flags right. This is an early prototype.")
 
 st.write("")
 left, right = st.columns([3, 2])

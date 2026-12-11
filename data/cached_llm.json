@@ -1,6 +1,6 @@
 {
   "S1": {
-    "summary": "Lowering the torque cap is not a one-file change. The limit is read directly in four places: the torque limiter, the regen-limit calculation, the battery peak-current estimate and the dash gauge. The regen and battery paths cross into brake blending (ASIL D) and the BMS current guard (ASIL C), and none of those four functions has a unit test today.",
+    "summary": "Lowering the torque cap is not a one-file change. The limit is read directly in four places: the torque limiter, the regen-limit calculation, the battery peak-current estimate and the dash gauge. The regen and battery paths cross into brake blending (ASIL D) and the BMS current guard (ASIL C). Of the nine impacted functions, five have no unit test today.",
     "patch": "--- src/limiter.c\n+++ src/limiter.c\n@@ apply_torque_limit\n-    return clamp_value(req_nm, 0, MAX_MOTOR_TORQUE_NM);\n+    return clamp_value(req_nm, 0, MAX_MOTOR_TORQUE_NM); /* now 250 Nm */\n\n--- src/brake_blend.c\n+++ src/brake_blend.c\n@@ compute_regen_limit\n-    int lim = MAX_MOTOR_TORQUE_NM * 40 / 100;\n+    int lim = MAX_MOTOR_TORQUE_NM * 40 / 100;   /* 100 Nm; re-check vs MAX_REGEN_TORQUE_NM */\n\n--- src/hmi.c\n+++ src/hmi.c\n@@ update_dash_torque_gauge\n     int pct = (torque_nm * 100) / MAX_MOTOR_TORQUE_NM;  /* gauge scale changes automatically */",
     "tests": [
       "compute_regen_limit: regen limit equals 40% of the new cap and never exceeds MAX_REGEN_TORQUE_NM",
