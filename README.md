@@ -23,3 +23,7 @@ python3 -m venv .venv
 The demo repo is synthetic, and we wrote its answer key ourselves, so it says nothing about real-world accuracy.
 On open-source code it had never seen (CANopenNode), this version found 3% of affected functions, and 40% of its flags were right.
 A newer engine, not included here yet, found 44%, with 22% of its flags right. This is an early prototype.
+
+## Contributors
+- **DhruvJoshi007**
+- **goksking**
